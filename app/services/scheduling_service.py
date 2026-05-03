@@ -46,11 +46,15 @@ class SchedulingService:
         
         conflicts = []
         
-        existing_schedules = SurgerySchedule.query.filter(
+        query = SurgerySchedule.query.filter(
             SurgerySchedule.scheduled_date == scheduled_date,
-            SurgerySchedule.status.in_(['scheduled', 'in_progress']),
-            SurgerySchedule.id != exclude_schedule_id if exclude_schedule_id else True
-        ).all()
+            SurgerySchedule.status.in_(['scheduled', 'in_progress'])
+        )
+        
+        if exclude_schedule_id:
+            query = query.filter(SurgerySchedule.id != exclude_schedule_id)
+        
+        existing_schedules = query.all()
         
         for schedule in existing_schedules:
             schedule_start = datetime.combine(scheduled_date, schedule.start_time)

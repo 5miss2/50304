@@ -12,6 +12,14 @@ def create_app(config_name='default'):
     db.init_app(app)
     CORS(app)
     
+    from app.models.staff import Staff
+    from app.models.operating_room import OperatingRoom
+    from app.models.medical_equipment import MedicalEquipment
+    from app.models.surgery_request import SurgeryRequest
+    from app.models.surgery_schedule import SurgerySchedule, ScheduleNurse, ScheduleEquipment
+    from app.models.supply_item import SupplyItem
+    from app.models.surgery_archive import SurgeryArchive
+    
     from app.routes.main import main as main_blueprint
     app.register_blueprint(main_blueprint)
     

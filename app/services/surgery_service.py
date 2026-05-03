@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, date
 from app import db
 from app.models.surgery_request import SurgeryRequest
 
@@ -13,11 +13,26 @@ class SurgeryService:
         return f'SR{today}{count + 1:04d}'
     
     @staticmethod
+    def _parse_date(date_val):
+        if date_val is None:
+            return None
+        if isinstance(date_val, date):
+            return date_val
+        if isinstance(date_val, str):
+            try:
+                return date.fromisoformat(date_val)
+            except ValueError:
+                raise ValueError(f'无效的日期格式: {date_val}')
+        raise ValueError(f'不支持的日期类型: {type(date_val)}')
+    
+    @staticmethod
     def create_request(data):
         required_fields = ['patient_name', 'surgery_type']
         for field in required_fields:
             if not data.get(field):
                 raise ValueError(f'缺少必填字段: {field}')
+        
+        preferred_date = SurgeryService._parse_date(data.get('preferred_date'))
         
         request = SurgeryRequest(
             request_number=SurgeryService.generate_request_number(),
@@ -28,7 +43,7 @@ class SurgeryService:
             surgery_level=data.get('surgery_level'),
             department=data.get('department'),
             surgeon_id=data.get('surgeon_id'),
-            preferred_date=data.get('preferred_date'),
+            preferred_date=preferred_date,
             urgency=data.get('urgency', 'normal'),
             estimated_duration=data.get('estimated_duration'),
             special_requirements=data.get('special_requirements'),
@@ -56,7 +71,10 @@ class SurgeryService:
         
         for field in allowed_fields:
             if field in data:
-                setattr(request, field, data[field])
+                if field == 'preferred_date':
+                    setattr(request, field, SurgeryService._parse_date(data[field]))
+                else:
+                    setattr(request, field, data[field])
         
         if request.status == 'rejected':
             request.status = 'pending'
