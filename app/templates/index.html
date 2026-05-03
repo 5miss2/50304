@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医院手术室排程系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { padding-top: 60px; }
+        .sidebar { position: fixed; top: 60px; bottom: 0; left: 0; z-index: 1000; padding: 20px; overflow-x: hidden; overflow-y: auto; background-color: #f8f9fa; border-right: 1px solid #eee; }
+        .sidebar .nav-link { color: #333; }
+        .sidebar .nav-link.active { color: #0d6efd; font-weight: bold; }
+        .main-content { margin-left: 250px; padding: 20px; }
+        .card-dashboard { transition: transform 0.2s; }
+        .card-dashboard:hover { transform: translateY(-5px); }
+        .status-badge { font-size: 0.85rem; padding: 0.3rem 0.6rem; }
+        .table-responsive { overflow-x: auto; }
+        .loading { display: none; }
+        .loading.show { display: block; }
+        .navbar-brand { font-weight: bold; }
+        .alert { margin-bottom: 0; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#"><i class="bi bi-hospital me-2"></i>手术室排程系统</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <span class="nav-link text-white"><i class="bi bi-person-circle me-1"></i>管理员</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="sidebar col-md-3 col-lg-2">
+        <ul class="nav flex-column">
+            <li class="nav-item">
+                <a class="nav-link active" href="#" onclick="showPage('dashboard')"><i class="bi bi-speedometer2 me-2"></i>仪表盘</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" onclick="showPage('surgeries')"><i class="bi bi-clipboard2-pulse me-2"></i>手术申请</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" onclick="showPage('scheduling')"><i class="bi bi-calendar-week me-2"></i>排程管理</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" onclick="showPage('resources')"><i class="bi bi-people me-2"></i>资源管理</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" onclick="showPage('supplies')"><i class="bi bi-box-seam me-2"></i>耗材管理</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" onclick="showPage('archive')"><i class="bi bi-folder-symlink me-2"></i>归档查询</a>
+            </li>
+        </ul>
+    </div>
+
+    <main class="main-content">
+        <div id="alerts"></div>
+        
+        <div id="page-dashboard" class="page-content">
+            <h2 class="mb-4"><i class="bi bi-speedometer2 me-2"></i>仪表盘</h2>
+            <div class="row mb-4">
+                <div class="col-md-3 mb-3">
+                    <div class="card card-dashboard bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">今日手术</h5>
+                                    <h2 id="today-surgeries">0</h2>
+                                </div>
+                                <i class="bi bi-calendar-check fs-1 opacity-50"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card card-dashboard bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">待审批</h5>
+                                    <h2 id="pending-approvals">0</h2>
+                                </div>
+                                <i class="bi bi-hourglass-split fs-1 opacity-50"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card card-dashboard bg-warning text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">进行中</h5>
+                                    <h2 id="in-progress">0</h2>
+                                </div>
+                                <i class="bi bi-play-circle fs-1 opacity-50"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card card-dashboard bg-danger text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">库存预警</h5>
+                                    <h2 id="stock-alerts">0</h2>
+                                </div>
+                                <i class="bi bi-exclamation-triangle fs-1 opacity-50"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">今日排程</h5>
+                            <a href="#" onclick="showPage('scheduling')" class="btn btn-sm btn-outline-primary">查看全部</a>
+                        </div>
+                        <div class="card-body">
+                            <div id="today-schedules" class="loading">
+                                <div class="text-center py-4"><i class="bi bi-hourglass-split fs-1 text-muted"></i></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">最近申请</h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="recent-surgeries" class="loading">
+                                <div class="text-center py-4"><i class="bi bi-hourglass-split fs-1 text-muted"></i></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-surgeries" class="page-content" style="display: none;">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="bi bi-clipboard2-pulse me-2"></i>手术申请管理</h2>
+                <button class="btn btn-primary" onclick="showSurgeryModal()"><i class="bi bi-plus-circle me-1"></i>新增申请</button>
+            </div>
+            
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <select id="filter-status" class="form-select" onchange="loadSurgeries()">
+                                <option value="">全部状态</option>
+                                <option value="pending">待审批</option>
+                                <option value="approved">已审批</option>
+                                <option value="rejected">已拒绝</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <button class="btn btn-outline-secondary" onclick="loadSurgeries()"><i class="bi bi-search me-1"></i>搜索</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>申请编号</th>
+                                    <th>患者姓名</th>
+                                    <th>手术类型</th>
+                                    <th>紧急程度</th>
+                                    <th>预计时长</th>
+                                    <th>状态</th>
+                                    <th>申请时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="surgeries-table">
+                            </tbody>
+                        </table>
+                    </div>
+                    <nav id="surgeries-pagination" class="mt-3"></nav>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-scheduling" class="page-content" style="display: none;">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="bi bi-calendar-week me-2"></i>排程管理</h2>
+                <div>
+                    <input type="date" id="schedule-date" class="form-control d-inline-block" style="width: auto;" onchange="loadDailyView()">
+                    <button class="btn btn-primary ms-2" onclick="loadDailyView()"><i class="bi bi-calendar-check me-1"></i>查看</button>
+                </div>
+            </div>
+            
+            <div id="daily-view">
+                <div class="loading text-center py-4"><i class="bi bi-hourglass-split fs-1 text-muted"></i></div>
+            </div>
+        </div>
+
+        <div id="page-resources" class="page-content" style="display: none;">
+            <h2 class="mb-4"><i class="bi bi-people me-2"></i>资源管理</h2>
+            
+            <ul class="nav nav-tabs mb-4">
+                <li class="nav-item">
+                    <a class="nav-link active" href="#" onclick="showResourceTab('staff')">医护人员</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="#" onclick="showResourceTab('rooms')">手术间</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="#" onclick="showResourceTab('equipment')">医疗设备</a>
+                </li>
+            </ul>
+            
+            <div id="resource-staff" class="resource-content">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>工号</th>
+                                        <th>姓名</th>
+                                        <th>角色</th>
+                                        <th>科室</th>
+                                        <th>电话</th>
+                                        <th>状态</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="staff-table"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="resource-rooms" class="resource-content" style="display: none;">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>手术间号</th>
+                                        <th>名称</th>
+                                        <th>楼层</th>
+                                        <th>建筑</th>
+                                        <th>类型</th>
+                                        <th>状态</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rooms-table"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="resource-equipment" class="resource-content" style="display: none;">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>设备编号</th>
+                                        <th>名称</th>
+                                        <th>类型</th>
+                                        <th>型号</th>
+                                        <th>制造商</th>
+                                        <th>状态</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="equipment-table"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-supplies" class="page-content" style="display: none;">
+            <h2 class="mb-4"><i class="bi bi-box-seam me-2"></i>耗材管理</h2>
+            
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="filter-low-stock" onchange="loadSupplies()">
+                        <label class="form-check-label" for="filter-low-stock">仅显示库存预警</label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>物料编码</th>
+                                    <th>名称</th>
+                                    <th>分类</th>
+                                    <th>当前库存</th>
+                                    <th>安全库存</th>
+                                    <th>单位</th>
+                                    <th>库存状态</th>
+                                </tr>
+                            </thead>
+                            <tbody id="supplies-table"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-archive" class="page-content" style="display: none;">
+            <h2 class="mb-4"><i class="bi bi-folder-symlink me-2"></i>归档查询</h2>
+            
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label">开始日期</label>
+                            <input type="date" id="archive-start-date" class="form-control">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">结束日期</label>
+                            <input type="date" id="archive-end-date" class="form-control">
+                        </div>
+                        <div class="col-md-3 align-self-end">
+                            <button class="btn btn-primary" onclick="searchArchives()"><i class="bi bi-search me-1"></i>查询</button>
+                            <button class="btn btn-outline-secondary ms-2" onclick="loadStatistics()"><i class="bi bi-bar-chart me-1"></i>统计</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="archive-stats" style="display: none;" class="mb-4">
+                <div class="card">
+                    <div class="card-body" id="stats-content"></div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>归档编号</th>
+                                    <th>患者姓名</th>
+                                    <th>手术类型</th>
+                                    <th>手术医生</th>
+                                    <th>手术间</th>
+                                    <th>实际时长</th>
+                                    <th>归档时间</th>
+                                </tr>
+                            </thead>
+                            <tbody id="archive-table"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div class="modal fade" id="surgeryModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">新增手术申请</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="surgery-form">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">患者姓名 *</label>
+                                <input type="text" class="form-control" name="patient_name" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">患者ID</label>
+                                <input type="text" class="form-control" name="patient_id">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">手术类型 *</label>
+                                <select class="form-select" name="surgery_type" required>
+                                    <option value="">请选择</option>
+                                    <option value="阑尾切除术">阑尾切除术</option>
+                                    <option value="胆囊切除术">胆囊切除术</option>
+                                    <option value="疝气修补术">疝气修补术</option>
+                                    <option value="剖宫产术">剖宫产术</option>
+                                    <option value="子宫肌瘤切除术">子宫肌瘤切除术</option>
+                                    <option value="骨折内固定术">骨折内固定术</option>
+                                    <option value="关节置换术">关节置换术</option>
+                                    <option value="开颅手术">开颅手术</option>
+                                    <option value="普通手术">普通手术</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">手术级别</label>
+                                <select class="form-select" name="surgery_level">
+                                    <option value="">请选择</option>
+                                    <option value="一级">一级</option>
+                                    <option value="二级">二级</option>
+                                    <option value="三级">三级</option>
+                                    <option value="四级">四级</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">科室</label>
+                                <input type="text" class="form-control" name="department">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">紧急程度</label>
+                                <select class="form-select" name="urgency">
+                                    <option value="normal">普通</option>
+                                    <option value="urgent">紧急</option>
+                                    <option value="emergency">急诊</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">期望日期</label>
+                                <input type="date" class="form-control" name="preferred_date">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">预计时长(分钟)</label>
+                                <input type="number" class="form-control" name="estimated_duration" placeholder="系统将自动预估">
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label">诊断</label>
+                                <textarea class="form-control" name="diagnosis" rows="2"></textarea>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label">特殊要求</label>
+                                <textarea class="form-control" name="special_requirements" rows="2"></textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">所需设备</label>
+                                <input type="text" class="form-control" name="equipment_needed" placeholder="用逗号分隔">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">所需耗材</label>
+                                <input type="text" class="form-control" name="supplies_needed" placeholder="用逗号分隔">
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="submitSurgery()">提交</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="approveModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">审批手术申请</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>确定要审批通过此手术申请吗？</p>
+                    <input type="hidden" id="approve-surgery-id">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-danger" onclick="rejectSurgery()">拒绝</button>
+                    <button type="button" class="btn btn-primary" onclick="approveSurgery()">通过</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="scheduleModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">智能排程</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="schedule-form">
+                        <div class="mb-3">
+                            <label class="form-label">手术申请</label>
+                            <select id="schedule-request-id" class="form-select">
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">期望日期 (可选，留空则自动寻找最近可用时间)</label>
+                            <input type="date" class="form-control" id="schedule-preferred-date">
+                        </div>
+                    </form>
+                    <div id="available-slots" class="mt-4" style="display: none;">
+                        <h6>可用时段：</h6>
+                        <div id="slots-list"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="autoSchedule()">智能排程</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = 'http://localhost:5000';
+        let currentPage = 'dashboard';
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('schedule-date').value = today;
+            
+            loadDashboard();
+        });
+        
+        function showPage(page) {
+            document.querySelectorAll('.page-content').forEach(p => p.style.display = 'none');
+            document.getElementById('page-' + page).style.display = 'block';
+            
+            document.querySelectorAll('.sidebar .nav-link').forEach(link => {
+                link.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            currentPage = page;
+            
+            switch(page) {
+                case 'dashboard': loadDashboard(); break;
+                case 'surgeries': loadSurgeries(); break;
+                case 'scheduling': loadDailyView(); break;
+                case 'resources': loadResources(); break;
+                case 'supplies': loadSupplies(); break;
+                case 'archive': searchArchives(); break;
+            }
+        }
+        
+        function showAlert(message, type = 'success') {
+            const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+            const html = `
+                <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            document.getElementById('alerts').innerHTML = html;
+            setTimeout(() => {
+                document.getElementById('alerts').innerHTML = '';
+            }, 3000);
+        }
+        
+        function getStatusBadge(status) {
+            const statusMap = {
+                'pending': { class: 'bg-warning', text: '待审批' },
+                'approved': { class: 'bg-primary', text: '已审批' },
+                'rejected': { class: 'bg-danger', text: '已拒绝' },
+                'scheduled': { class: 'bg-info', text: '已排程' },
+                'in_progress': { class: 'bg-warning', text: '进行中' },
+                'completed': { class: 'bg-success', text: '已完成' },
+                'cancelled': { class: 'bg-secondary', text: '已取消' }
+            };
+            const s = statusMap[status] || { class: 'bg-secondary', text: status };
+            return `<span class="badge status-badge rounded-pill ${s.class}">${s.text}</span>`;
+        }
+        
+        async function loadDashboard() {
+            try {
+                const [surgeriesRes, suppliesRes] = await Promise.all([
+                    fetch(`${API_BASE}/api/surgeries/`),
+                    fetch(`${API_BASE}/api/supplies/alerts`)
+                ]);
+                
+                const surgeriesData = await surgeriesRes.json();
+                const suppliesData = await suppliesRes.json();
+                
+                const pending = surgeriesData.surgeries.filter(s => s.status === 'pending').length;
+                const today = new Date().toISOString().split('T')[0];
+                
+                document.getElementById('pending-approvals').textContent = pending;
+                document.getElementById('stock-alerts').textContent = suppliesData.alerts.length;
+                
+                loadTodaySchedules();
+                loadRecentSurgeries();
+                
+            } catch (error) {
+                console.error('加载仪表盘失败:', error);
+            }
+        }
+        
+        async function loadTodaySchedules() {
+            const today = new Date().toISOString().split('T')[0];
+            try {
+                const res = await fetch(`${API_BASE}/api/scheduling/daily-view?date=${today}`);
+                const data = await res.json();
+                
+                const container = document.getElementById('today-schedules');
+                let inProgress = 0;
+                let totalToday = 0;
+                
+                if (data.operating_rooms && data.operating_rooms.length > 0) {
+                    let html = '<div class="list-group">';
+                    
+                    data.operating_rooms.forEach(room => {
+                        if (room.schedules && room.schedules.length > 0) {
+                            room.schedules.forEach(schedule => {
+                                totalToday++;
+                                if (schedule.status === 'in_progress') inProgress++;
+                                
+                                html += `
+                                    <div class="list-group-item">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <h6 class="mb-1">${schedule.patient_name || '未知患者'} - ${schedule.surgery_type || '未知手术'}</h6>
+                                                <small class="text-muted">${room.room.room_number} | ${schedule.start_time} - ${schedule.end_time || '待结束'}</small>
+                                            </div>
+                                            ${getStatusBadge(schedule.status)}
+                                        </div>
+                                    </div>
+                                `;
+                            });
+                        }
+                    });
+                    
+                    html += '</div>';
+                    
+                    if (totalToday === 0) {
+                        html = '<div class="text-center py-4 text-muted">今日暂无手术排程</div>';
+                    }
+                    
+                    container.innerHTML = html;
+                } else {
+                    container.innerHTML = '<div class="text-center py-4 text-muted">今日暂无手术排程</div>';
+                }
+                
+                document.getElementById('today-surgeries').textContent = totalToday;
+                document.getElementById('in-progress').textContent = inProgress;
+                
+            } catch (error) {
+                console.error('加载今日排程失败:', error);
+                document.getElementById('today-schedules').innerHTML = '<div class="text-center py-4 text-muted">加载失败</div>';
+            }
+        }
+        
+        async function loadRecentSurgeries() {
+            try {
+                const res = await fetch(`${API_BASE}/api/surgeries/?per_page=5`);
+                const data = await res.json();
+                
+                const container = document.getElementById('recent-surgeries');
+                
+                if (data.surgeries && data.surgeries.length > 0) {
+                    let html = '<div class="list-group">';
+                    
+                    data.surgeries.forEach(surgery => {
+                        html += `
+                            <div class="list-group-item p-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-0 small">${surgery.patient_name}</h6>
+                                        <small class="text-muted">${surgery.surgery_type}</small>
+                                    </div>
+                                    ${getStatusBadge(surgery.status)}
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    html += '</div>';
+                    container.innerHTML = html;
+                } else {
+                    container.innerHTML = '<div class="text-center py-4 text-muted">暂无手术申请</div>';
+                }
+                
+            } catch (error) {
+                console.error('加载最近申请失败:', error);
+                document.getElementById('recent-surgeries').innerHTML = '<div class="text-center py-4 text-muted">加载失败</div>';
+            }
+        }
+        
+        async function loadSurgeries(page = 1) {
+            const status = document.getElementById('filter-status').value;
+            let url = `${API_BASE}/api/surgeries/?page=${page}&per_page=10`;
+            if (status) url += `&status=${status}`;
+            
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                
+                const tbody = document.getElementById('surgeries-table');
+                
+                if (data.surgeries && data.surgeries.length > 0) {
+                    let html = '';
+                    data.surgeries.forEach(surgery => {
+                        html += `
+                            <tr>
+                                <td>${surgery.request_number}</td>
+                                <td>${surgery.patient_name}</td>
+                                <td>${surgery.surgery_type}</td>
+                                <td>${surgery.urgency === 'normal' ? '普通' : surgery.urgency === 'urgent' ? '紧急' : '急诊'}</td>
+                                <td>${surgery.estimated_duration || '预估中'} 分钟</td>
+                                <td>${getStatusBadge(surgery.status)}</td>
+                                <td>${new Date(surgery.created_at).toLocaleDateString('zh-CN')}</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        ${surgery.status === 'pending' ? `
+                                            <button class="btn btn-outline-primary" onclick="showApproveModal(${surgery.id})">审批</button>
+                                        ` : ''}
+                                        ${surgery.status === 'approved' ? `
+                                            <button class="btn btn-outline-info" onclick="showScheduleModal(${surgery.id})">排程</button>
+                                        ` : ''}
+                                        ${surgery.status === 'pending' || surgery.status === 'rejected' ? `
+                                            <button class="btn btn-outline-secondary" onclick="editSurgery(${surgery.id})">编辑</button>
+                                        ` : ''}
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                    
+                    renderPagination('surgeries-pagination', data, loadSurgeries);
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">暂无数据</td></tr>';
+                    document.getElementById('surgeries-pagination').innerHTML = '';
+                }
+                
+            } catch (error) {
+                console.error('加载手术申请失败:', error);
+                showAlert('加载失败', 'error');
+            }
+        }
+        
+        function renderPagination(containerId, data, callback) {
+            const container = document.getElementById(containerId);
+            if (data.pages <= 1) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            let html = '<ul class="pagination justify-content-center">';
+            
+            html += `<li class="page-item ${data.page === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="${callback.name}(${data.page - 1}); return false;">上一页</a>
+            </li>`;
+            
+            for (let i = 1; i <= data.pages; i++) {
+                if (i === 1 || i === data.pages || (i >= data.page - 2 && i <= data.page + 2)) {
+                    html += `<li class="page-item ${i === data.page ? 'active' : ''}">
+                        <a class="page-link" href="#" onclick="${callback.name}(${i}); return false;">${i}</a>
+                    </li>`;
+                } else if (i === data.page - 3 || i === data.page + 3) {
+                    html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+            }
+            
+            html += `<li class="page-item ${data.page === data.pages ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="${callback.name}(${data.page + 1}); return false;">下一页</a>
+            </li>`;
+            
+            html += '</ul>';
+            container.innerHTML = html;
+        }
+        
+        function showSurgeryModal() {
+            document.getElementById('surgery-form').reset();
+            new bootstrap.Modal(document.getElementById('surgeryModal')).show();
+        }
+        
+        async function submitSurgery() {
+            const form = document.getElementById('surgery-form');
+            const formData = new FormData(form);
+            const data = {};
+            
+            formData.forEach((value, key) => {
+                if (value) data[key] = value;
+            });
+            
+            if (data.estimated_duration) {
+                data.estimated_duration = parseInt(data.estimated_duration);
+            }
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/surgeries/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await res.json();
+                
+                if (res.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('surgeryModal')).hide();
+                    showAlert('手术申请提交成功！');
+                    loadSurgeries();
+                    loadDashboard();
+                } else {
+                    showAlert(result.error || '提交失败', 'error');
+                }
+                
+            } catch (error) {
+                console.error('提交失败:', error);
+                showAlert('提交失败', 'error');
+            }
+        }
+        
+        function showApproveModal(surgeryId) {
+            document.getElementById('approve-surgery-id').value = surgeryId;
+            new bootstrap.Modal(document.getElementById('approveModal')).show();
+        }
+        
+        async function approveSurgery() {
+            const surgeryId = document.getElementById('approve-surgery-id').value;
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/surgeries/${surgeryId}/approve`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                const result = await res.json();
+                
+                if (res.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('approveModal')).hide();
+                    showAlert('审批通过！');
+                    loadSurgeries();
+                    loadDashboard();
+                } else {
+                    showAlert(result.error || '操作失败', 'error');
+                }
+                
+            } catch (error) {
+                console.error('审批失败:', error);
+                showAlert('操作失败', 'error');
+            }
+        }
+        
+        async function rejectSurgery() {
+            const surgeryId = document.getElementById('approve-surgery-id').value;
+            const reason = prompt('请输入拒绝原因：');
+            
+            if (!reason) {
+                showAlert('请输入拒绝原因', 'error');
+                return;
+            }
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/surgeries/${surgeryId}/reject`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ reason })
+                });
+                
+                const result = await res.json();
+                
+                if (res.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('approveModal')).hide();
+                    showAlert('已拒绝申请');
+                    loadSurgeries();
+                    loadDashboard();
+                } else {
+                    showAlert(result.error || '操作失败', 'error');
+                }
+                
+            } catch (error) {
+                console.error('拒绝失败:', error);
+                showAlert('操作失败', 'error');
+            }
+        }
+        
+        async function showScheduleModal(requestId = null) {
+            const select = document.getElementById('schedule-request-id');
+            select.innerHTML = '';
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/surgeries/?status=approved&per_page=100`);
+                const data = await res.json();
+                
+                const approvedRequests = data.surgeries.filter(s => s.status === 'approved');
+                
+                if (approvedRequests.length === 0) {
+                    showAlert('没有待排程的已审批申请', 'error');
+                    return;
+                }
+                
+                approvedRequests.forEach(req => {
+                    const option = document.createElement('option');
+                    option.value = req.id;
+                    option.textContent = `${req.request_number} - ${req.patient_name} (${req.surgery_type})`;
+                    if (requestId && req.id === requestId) option.selected = true;
+                    select.appendChild(option);
+                });
+                
+                document.getElementById('schedule-preferred-date').value = '';
+                document.getElementById('available-slots').style.display = 'none';
+                
+                new bootstrap.Modal(document.getElementById('scheduleModal')).show();
+                
+            } catch (error) {
+                console.error('加载待排程申请失败:', error);
+                showAlert('加载失败', 'error');
+            }
+        }
+        
+        async function autoSchedule() {
+            const requestId = document.getElementById('schedule-request-id').value;
+            const preferredDate = document.getElementById('schedule-preferred-date').value;
+            
+            if (!requestId) {
+                showAlert('请选择手术申请', 'error');
+                return;
+            }
+            
+            const data = { request_id: parseInt(requestId) };
+            if (preferredDate) data.preferred_date = preferredDate;
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/scheduling/auto-schedule`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await res.json();
+                
+                if (res.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('scheduleModal')).hide();
+                    showAlert('智能排程成功！排程日期: ' + result.scheduled_date);
+                    loadDailyView();
+                    loadSurgeries();
+                } else {
+                    showAlert(result.error || '排程失败', 'error');
+                }
+                
+            } catch (error) {
+                console.error('排程失败:', error);
+                showAlert('排程失败', 'error');
+            }
+        }
+        
+        async function loadDailyView() {
+            const date = document.getElementById('schedule-date').value;
+            if (!date) return;
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/scheduling/daily-view?date=${date}`);
+                const data = await res.json();
+                
+                const container = document.getElementById('daily-view');
+                
+                if (data.error) {
+                    container.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+                    return;
+                }
+                
+                let html = `
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <div class="row text-center">
+                                <div class="col">
+                                    <h4>${data.statistics.total_scheduled}</h4>
+                                    <small class="text-muted">已排程</small>
+                                </div>
+                                <div class="col">
+                                    <h4>${data.statistics.total_in_progress}</h4>
+                                    <small class="text-muted">进行中</small>
+                                </div>
+                                <div class="col">
+                                    <h4>${data.statistics.total_completed}</h4>
+                                    <small class="text-muted">已完成</small>
+                                </div>
+                                <div class="col">
+                                    <h4>${data.statistics.utilized_rooms}/${data.statistics.total_rooms}</h4>
+                                    <small class="text-muted">手术间使用</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                data.operating_rooms.forEach(roomData => {
+                    const room = roomData.room;
+                    const schedules = roomData.schedules;
+                    
+                    html += `
+                        <div class="card mb-3">
+                            <div class="card-header bg-light">
+                                <h6 class="mb-0"><i class="bi bi-door-open me-2"></i>${room.room_number} - ${room.name || '未命名'}</h6>
+                            </div>
+                            <div class="card-body">
+                    `;
+                    
+                    if (schedules.length > 0) {
+                        html += '<div class="table-responsive"><table class="table table-sm table-hover"><thead class="table-light"><tr><th>时段</th><th>患者</th><th>手术类型</th><th>状态</th></tr></thead><tbody>';
+                        
+                        schedules.forEach(schedule => {
+                            html += `
+                                <tr>
+                                    <td>${schedule.start_time} - ${schedule.end_time || '待结束'}</td>
+                                    <td>${schedule.patient_name || '未知'}</td>
+                                    <td>${schedule.surgery_type || '未知'}</td>
+                                    <td>${getStatusBadge(schedule.status)}</td>
+                                </tr>
+                            `;
+                        });
+                        
+                        html += '</tbody></table></div>';
+                    } else {
+                        html += '<div class="text-center py-3 text-muted">该手术间今日暂无排程</div>';
+                    }
+                    
+                    html += '</div></div>';
+                });
+                
+                container.innerHTML = html;
+                
+            } catch (error) {
+                console.error('加载日视图失败:', error);
+                document.getElementById('daily-view').innerHTML = '<div class="alert alert-danger">加载失败</div>';
+            }
+        }
+        
+        function showResourceTab(tab) {
+            document.querySelectorAll('.nav-tabs .nav-link').forEach(link => link.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            document.querySelectorAll('.resource-content').forEach(content => content.style.display = 'none');
+            document.getElementById('resource-' + tab).style.display = 'block';
+            
+            loadResources(tab);
+        }
+        
+        async function loadResources(tab = 'staff') {
+            try {
+                if (tab === 'staff') {
+                    const res = await fetch(`${API_BASE}/api/resources/staff?per_page=100`);
+                    const data = await res.json();
+                    
+                    const tbody = document.getElementById('staff-table');
+                    if (data.staff && data.staff.length > 0) {
+                        let html = '';
+                        data.staff.forEach(staff => {
+                            html += `
+                                <tr>
+                                    <td>${staff.staff_id}</td>
+                                    <td>${staff.name}</td>
+                                    <td>${staff.role}</td>
+                                    <td>${staff.department || '-'}</td>
+                                    <td>${staff.phone || '-'}</td>
+                                    <td><span class="badge ${staff.is_active ? 'bg-success' : 'bg-secondary'}">${staff.is_active ? '在职' : '离职'}</span></td>
+                                    <td></td>
+                                </tr>
+                            `;
+                        });
+                        tbody.innerHTML = html;
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">暂无数据</td></tr>';
+                    }
+                } else if (tab === 'rooms') {
+                    const res = await fetch(`${API_BASE}/api/resources/operating-rooms?per_page=100`);
+                    const data = await res.json();
+                    
+                    const tbody = document.getElementById('rooms-table');
+                    if (data.operating_rooms && data.operating_rooms.length > 0) {
+                        let html = '';
+                        data.operating_rooms.forEach(room => {
+                            html += `
+                                <tr>
+                                    <td>${room.room_number}</td>
+                                    <td>${room.name || '-'}</td>
+                                    <td>${room.floor || '-'}</td>
+                                    <td>${room.building || '-'}</td>
+                                    <td>${room.room_type || '-'}</td>
+                                    <td><span class="badge ${room.is_active ? 'bg-success' : 'bg-secondary'}">${room.is_active ? '可用' : '停用'}</span></td>
+                                </tr>
+                            `;
+                        });
+                        tbody.innerHTML = html;
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">暂无数据</td></tr>';
+                    }
+                } else if (tab === 'equipment') {
+                    const res = await fetch(`${API_BASE}/api/resources/equipment?per_page=100`);
+                    const data = await res.json();
+                    
+                    const tbody = document.getElementById('equipment-table');
+                    if (data.equipment && data.equipment.length > 0) {
+                        let html = '';
+                        data.equipment.forEach(eq => {
+                            html += `
+                                <tr>
+                                    <td>${eq.equipment_id}</td>
+                                    <td>${eq.name}</td>
+                                    <td>${eq.type || '-'}</td>
+                                    <td>${eq.model || '-'}</td>
+                                    <td>${eq.manufacturer || '-'}</td>
+                                    <td><span class="badge ${eq.status === 'available' ? 'bg-success' : 'bg-warning'}">${eq.status === 'available' ? '可用' : eq.status}</span></td>
+                                </tr>
+                            `;
+                        });
+                        tbody.innerHTML = html;
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">暂无数据</td></tr>';
+                    }
+                }
+                
+            } catch (error) {
+                console.error('加载资源失败:', error);
+            }
+        }
+        
+        async function loadSupplies() {
+            const lowStock = document.getElementById('filter-low-stock').checked;
+            let url = `${API_BASE}/api/supplies/items?per_page=100`;
+            if (lowStock) url += '&low_stock=true';
+            
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                
+                const tbody = document.getElementById('supplies-table');
+                
+                if (data.items && data.items.length > 0) {
+                    let html = '';
+                    data.items.forEach(item => {
+                        const isLow = item.current_stock <= item.min_stock;
+                        html += `
+                            <tr class="${isLow ? 'table-warning' : ''}">
+                                <td>${item.item_code}</td>
+                                <td>${item.name}</td>
+                                <td>${item.category || '-'}</td>
+                                <td>${item.current_stock}</td>
+                                <td>${item.min_stock}</td>
+                                <td>${item.unit || '-'}</td>
+                                <td>
+                                    <span class="badge ${isLow ? 'bg-danger' : 'bg-success'}">
+                                        ${isLow ? '库存不足' : '正常'}
+                                    </span>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">暂无数据</td></tr>';
+                }
+                
+            } catch (error) {
+                console.error('加载耗材失败:', error);
+                showAlert('加载失败', 'error');
+            }
+        }
+        
+        async function searchArchives(page = 1) {
+            const startDate = document.getElementById('archive-start-date').value;
+            const endDate = document.getElementById('archive-end-date').value;
+            
+            let url = `${API_BASE}/api/archive/?page=${page}&per_page=10`;
+            if (startDate) url += `&start_date=${startDate}`;
+            if (endDate) url += `&end_date=${endDate}`;
+            
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                
+                const tbody = document.getElementById('archive-table');
+                
+                if (data.archives && data.archives.length > 0) {
+                    let html = '';
+                    data.archives.forEach(archive => {
+                        html += `
+                            <tr>
+                                <td>${archive.archive_number}</td>
+                                <td>${archive.patient_name}</td>
+                                <td>${archive.surgery_type}</td>
+                                <td>${archive.surgeon || '-'}</td>
+                                <td>${archive.operating_room || '-'}</td>
+                                <td>${archive.actual_duration ? archive.actual_duration + ' 分钟' : '-'}</td>
+                                <td>${new Date(archive.archived_at).toLocaleString('zh-CN')}</td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">暂无数据</td></tr>';
+                }
+                
+            } catch (error) {
+                console.error('搜索归档失败:', error);
+                showAlert('加载失败', 'error');
+            }
+        }
+        
+        async function loadStatistics() {
+            const startDate = document.getElementById('archive-start-date').value;
+            const endDate = document.getElementById('archive-end-date').value;
+            
+            let url = `${API_BASE}/api/archive/statistics`;
+            const params = [];
+            if (startDate) params.push(`start_date=${startDate}`);
+            if (endDate) params.push(`end_date=${endDate}`);
+            if (params.length > 0) url += '?' + params.join('&');
+            
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                
+                const container = document.getElementById('archive-stats');
+                const statsDiv = document.getElementById('stats-content');
+                
+                let html = `
+                    <h5 class="card-title mb-3">统计概览</h5>
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h3>${data.summary.total_surgeries}</h3>
+                                <small class="text-muted">手术台数</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h3>${data.summary.average_duration}</h3>
+                                <small class="text-muted">平均时长(分钟)</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h3>${data.summary.min_duration}</h3>
+                                <small class="text-muted">最短时长(分钟)</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h3>${data.summary.max_duration}</h3>
+                                <small class="text-muted">最长时长(分钟)</small>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                if (data.surgery_types && data.surgery_types.length > 0) {
+                    html += `
+                        <div class="mt-4">
+                            <h6>手术类型分布</h6>
+                            <div class="row">
+                    `;
+                    data.surgery_types.forEach(type => {
+                        html += `
+                            <div class="col-md-3">
+                                <div class="card bg-light p-2 text-center">
+                                    <h5 class="mb-0">${type.count}</h5>
+                                    <small class="text-muted">${type.type}</small>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    html += '</div></div>';
+                }
+                
+                statsDiv.innerHTML = html;
+                container.style.display = 'block';
+                
+            } catch (error) {
+                console.error('加载统计失败:', error);
+                showAlert('加载统计失败', 'error');
+            }
+        }
+    </script>
+</body>
+</html>
